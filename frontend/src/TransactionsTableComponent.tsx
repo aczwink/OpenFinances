@@ -39,7 +39,8 @@ export class TransactionsTableComponent extends Component<{ transactions: Transa
         return <table className="table table-striped table-hover table-sm">
             <thead>
                 <tr>
-                    <td onclick={this.OnOrderByColumn.bind(this, "date")}>Date</td>
+                    <td onclick={this.OnOrderByColumn.bind(this, "date")}>Booking date</td>
+                    <td>Value date</td>
                     <td>Type</td>
                     <td>Account</td>
                     <td onclick={this.OnOrderByColumn.bind(this, "amount")}>Amount</td>
@@ -47,11 +48,13 @@ export class TransactionsTableComponent extends Component<{ transactions: Transa
                     <td>Partner IBAN</td>
                     <td>Booking reference</td>
                     <td>Tags</td>
+                    <td> </td>
                 </tr>
             </thead>
             <tbody>
                 {transactions.map(x => <tr>
-                    <td>{x.date}</td>
+                    <td>{x.bookingDate}</td>
+                    <td>{x.valueDate}</td>
                     <td>{this.RenderTransactionType(x.type)}</td>
                     <td>{x.accountName}</td>
                     <td>{RenderEuroAmount(x.amount)}</td>
@@ -59,6 +62,7 @@ export class TransactionsTableComponent extends Component<{ transactions: Transa
                     <td>{x.correspondencePartnerIBAN}</td>
                     <td>{x.bookingReference}</td>
                     <td>{x.tags.map(this.RenderTag.bind(this))}</td>
+                    <td><a href="#" onclick={this.OnCopyTransactionId.bind(this, x.id)}><BootstrapIcon>copy</BootstrapIcon></a></td>
                 </tr>)}
             </tbody>
         </table>;
@@ -75,8 +79,8 @@ export class TransactionsTableComponent extends Component<{ transactions: Transa
                 return this.input.transactions.Values().OrderByDescending(x => x.amount).ToArray();
             case "date":
                 if(this.orderByAsc)
-                    return this.input.transactions.Values().OrderBy(x => x.date).ToArray();
-                return this.input.transactions.Values().OrderByDescending(x => x.date).ToArray();
+                    return this.input.transactions.Values().OrderBy(x => x.bookingDate).ToArray();
+                return this.input.transactions.Values().OrderByDescending(x => x.bookingDate).ToArray();
         }
 
         return this.input.transactions;
@@ -161,6 +165,13 @@ export class TransactionsTableComponent extends Component<{ transactions: Transa
     }
 
     //Event handlers
+    private OnCopyTransactionId(transactionId: string, event: Event)
+    {
+        event.preventDefault();
+        
+        navigator.clipboard.writeText(transactionId);
+    }
+
     private OnOrderByColumn(column: OrderColumn)
     {
         if(column === this.orderByCol)

@@ -25,10 +25,12 @@ interface TransactionDTO
     amount: number;
     correspondencePartner: string;
     correspondencePartnerIBAN: string;
+    bookingDate: string;
     bookingReference: string;
-    date: string;
+    id: string;
     type: TransactionType;
     tags: string[];
+    valueDate: string;
 }
 
 @Injectable
@@ -40,11 +42,13 @@ export class APIMapperService
             accountName: x.accountName,
             amount: x.amount.toNumber(),
             correspondencePartner: x.partnerName,
-            correspondencePartnerIBAN: x.partnerIBAN,
+            correspondencePartnerIBAN: x.partnerIBAN ?? "",
+            bookingDate: x.bookingDate.ToISOString(),
             bookingReference: x.bookingReference,
-            date: x.valueDate.ToISOString(),
+            id: x.id,
             tags: x.tags,
             type: x.type,
+            valueDate: x.valueDate.ToISOString()
         }))
         .ToArray();
     }

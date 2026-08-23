@@ -15,6 +15,7 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  * */
+import crypto from "crypto";
 import fs from "fs/promises";
 import path from "path";
 import env from "../env";
@@ -59,15 +60,18 @@ interface MappingData
 export enum TransactionType
 {
     AccountTransfer,
+    CreditCardAdjustment,
     Payment,
 }
 
 interface Transaction
 {
+    id: string;
     amount: Money;
+    bookingDate: CalendarDate;
     bookingReference: string;
     partnerName: string;
-    partnerIBAN: string;
+    partnerIBAN: string | null;
     tags: string[];
     type: TransactionType;
     valueDate: CalendarDate;
@@ -202,6 +206,21 @@ export class AccountService
         return tags;
     }
 
+    private ComputeStableId(accountName: string, transaction: Transaction): string
+    {
+        const object = {
+            accountName,
+            amount: transaction.amount.toString(),
+            bookingDate: transaction.bookingDate.ToISOString(),
+            bookingReference: transaction.bookingReference,
+            partnerIBAN: transaction.partnerIBAN,
+            partnerName: transaction.partnerName,
+            valueDate: transaction.valueDate.ToISOString(),
+        };
+        const data = JSON.stringify(object);
+        return crypto.createHash('sha256').update(data).digest('hex');
+    }
+
     private async LoadAccount(accountName: string)
     {
         const dataPath = path.join(env.dataPath, accountName, "data");
@@ -272,6 +291,17 @@ export class AccountService
             await this.LoadAccount(accFolder);
         }
 
+        //set ids
+        for (const accountName of accountFolders)
+        {
+            const transactions = this.accounts[accountName]!.transactions;
+            for (const t of transactions)
+            {
+                if(t.id === "")
+                    t.id = this.ComputeStableId(accountName, t);
+            }
+        }
+
         //analyze types
         const ownIBANs = ObjectExtensions.Values(this.accounts).NotUndefined()
             .Map(x => x.iban).ToSet();
@@ -283,10 +313,10 @@ export class AccountService
             const transactions = this.accounts[accountName]!.transactions;
             for (const t of transactions)
             {
-                if(ownIBANs.has(t.partnerIBAN))
+                if((t.partnerIBAN !== null) && ownIBANs.has(t.partnerIBAN))
                     t.type = TransactionType.AccountTransfer;
                 else if((account.compensation?.field === "booking-reference") && (t.bookingReference === account.compensation.value))
-                    t.type = TransactionType.AccountTransfer; //the credit card adjustment
+                    t.type = TransactionType.CreditCardAdjustment;
             }
         }
 
@@ -310,10 +340,9 @@ export class AccountService
     {
         const field = mappingData.fields[fieldName];
         if(field === undefined)
-            return "";
+            throw new Error("Field does not exist: " + fieldName);
 
         const rawValue = row[field.index]!;
-
         switch(field.format)
         {
             case "dd.mm.yy":
@@ -345,16 +374,32 @@ export class AccountService
         return rawValue;
     }
 
+    private ParseFieldWithDefault(row: string[], mappingData: MappingData, fieldName: string, defaultValue: any): any
+    {
+        const field = mappingData.fields[fieldName];
+        if(field === undefined)
+            return defaultValue;
+
+        const rawValue = row[field.index]!;
+        if(rawValue === "")
+            return defaultValue;
+        
+        return this.ParseField(row, mappingData, fieldName);
+    }
+
     private ParseRow(row: any[], mappingData: MappingData): Transaction
     {
+        const bookingDate = this.ParseField(row, mappingData, "booking-date");
         return {
+            id: this.ParseFieldWithDefault(row, mappingData, "transaction-id", ""),
             amount: this.ParseField(row, mappingData, "amount"),
+            bookingDate,
             bookingReference: this.ParseField(row, mappingData, "booking-reference"),
-            partnerIBAN: this.ParseField(row, mappingData, "partner-IBAN"),
+            partnerIBAN: this.ParseFieldWithDefault(row, mappingData, "partner-IBAN", null),
             partnerName: this.ParseField(row, mappingData, "partnerName"),
             tags: [],
             type: TransactionType.Payment,
-            valueDate: this.ParseField(row, mappingData, "value-date")
+            valueDate: this.ParseFieldWithDefault(row, mappingData, "value-date", null) ?? bookingDate
         };
     }
 

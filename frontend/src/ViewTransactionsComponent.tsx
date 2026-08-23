@@ -98,7 +98,7 @@ export class ViewTransactionsComponent extends Component
         const response2 = await this.apiService.years._any_.month._any_.stats.get(this.selectedYear, this.selectedMonth, query);
         this.stats = response2.data;
         
-        loaded.SortByDescending(x => x.date);
+        loaded.SortByDescending(x => x.bookingDate);
         this.transactions = loaded;
     }
 
