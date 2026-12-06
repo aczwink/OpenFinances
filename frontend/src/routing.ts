@@ -19,7 +19,7 @@ import { Routes } from "@aczwink/acfrontend";
 import { BalanceComponent } from "./BalanceComponent";
 import { ViewTransactionsComponent } from "./ViewTransactionsComponent";
 import { YearlyInsightsComponent } from "./YearlyInsightsComponent";
-import { ViewAccountComponent } from "./ViewAccountComponent";
+import { ViewAccountComponent } from "./account/ViewAccountComponent";
 
 export const routes : Routes = [
     { path: "accounts/{accountName}", component: ViewAccountComponent },

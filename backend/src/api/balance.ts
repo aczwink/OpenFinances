@@ -16,19 +16,25 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  * */
 import { APIController, Get, Query } from "@aczwink/acts-util-apilib";
-import { AccountService } from "../services/AccountService";
+import { AccountBalance, AccountService } from "../services/AccountService";
 import { CalendarDate } from "../model/CalendarDate";
 import { Of } from "@aczwink/acts-util-core";
 
-interface AccountBalance
+interface MonthlyBalance
+{
+    date: string;
+    balance: number;
+}
+
+interface AccountBalanceDTO
 {
     accountName: string;
     balance: number;
 }
 
-interface MonthlyBalance
+interface Balance
 {
-    date: string;
+    accountBalances: AccountBalanceDTO[];
     balance: number;
 }
 
@@ -40,17 +46,19 @@ class _api_
     }
 
     @Get()
-    public RequestMonthlyBalances()
+    public RequestMonthlyBalances(
+        @Query untilDate: string
+    )
     {
         const minDate = this.accountService.QueryFirstTransactionDate();
-        const maxDate = CalendarDate.Today();
+        const maxDate = CalendarDate.ConstructFromISOString(untilDate);
 
         let d = new CalendarDate(minDate.year, minDate.month, 15);
         const result: MonthlyBalance[] = [];
         while(d.IsBefore(maxDate))
         {
             const balance = this.accountService.QueryAccountBalances(d).Values()
-                .Map(x => x.balance)
+                .Map(x => this.GetBalanceSign(x))
                 .Accumulate( (a, b) => a.add(b));
 
             result.push({
@@ -73,9 +81,23 @@ class _api_
     )
     {
         const typedDate = CalendarDate.ConstructFromISOString(date);
-        return this.accountService.QueryAccountBalances(typedDate).map(x => Of<AccountBalance>({
-            accountName: x.accountName,
-            balance: x.balance.toNumber()
-        }));
+        const accountBalances = this.accountService.QueryAccountBalances(typedDate);
+
+        return Of<Balance>({
+            accountBalances: accountBalances.map(x => Of<AccountBalanceDTO>({
+                accountName: x.accountName,
+                balance: x.balance.toNumber()
+            })),
+            balance: accountBalances.map(this.GetBalanceSign.bind(this)).reduce((x, y) => x.add(y)).toNumber()
+        })
+    }
+
+    //Private methods
+    private GetBalanceSign(accountBalance: AccountBalance)
+    {
+        const data = this.accountService.QueryAccountData(accountBalance.accountName);
+        if(data.type === "administered-money")
+            return accountBalance.balance.multiply(-1);
+        return accountBalance.balance;
     }
 }

@@ -159,6 +159,8 @@ export class TransactionsTableComponent extends Component<{ transactions: Transa
         {
             case TransactionType.AccountTransfer:
                 return "Account transfer";
+            case TransactionType.CreditCardAdjustment:
+                return "Credit card adjustment";
             case TransactionType.Payment:
                 return "Payment";
         }

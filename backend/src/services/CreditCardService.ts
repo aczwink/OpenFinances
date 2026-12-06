@@ -18,6 +18,7 @@
 import { Injectable } from "@aczwink/acts-util-node";
 import { AccountService, TransactionType } from "./AccountService";
 import { CalendarDate } from "../model/CalendarDate";
+import { Money } from "@dintero/money";
 
 @Injectable
 export class CreditCardService
@@ -30,7 +31,7 @@ export class CreditCardService
     {
         const sum = this.FetchTransactionsDuringBillingPeriod(accountName, year, month)
             .Map(x => x.amount)
-            .Accumulate( (x, y) => x.add(y) );
+            .Reduce((x, y) => x.add(y), Money.of(0, "EUR"));
 
         return sum;
     }
@@ -47,7 +48,7 @@ export class CreditCardService
         return this.accountService.QueryTransactions()
             .Filter(x => x.accountName === accountName)
             .Filter(x => x.valueDate.IsAfter(minDate) && x.valueDate.IsBeforeOrEqual(maxDate))
-            .Filter(x => x.type !== TransactionType.AccountTransfer);
+            .Filter(x => x.type !== TransactionType.CreditCardAdjustment);
     }
 
     public FindCreditCardCompensationTransactions(accountName: string, year: number)
@@ -55,6 +56,6 @@ export class CreditCardService
         return this.accountService.QueryTransactions()
             .Filter(x => x.accountName === accountName)
             .Filter(x => x.valueDate.year === year)
-            .Filter(x => x.type === TransactionType.AccountTransfer);
+            .Filter(x => x.type === TransactionType.CreditCardAdjustment);
     }
 }

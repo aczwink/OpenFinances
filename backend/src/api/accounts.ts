@@ -19,6 +19,20 @@ import { APIController, Get, Path } from "@aczwink/acts-util-apilib";
 import { AccountService } from "../services/AccountService";
 import { CreditCardService } from "../services/CreditCardService";
 import { APIMapperService } from "./APIMapperService";
+import { Of } from "@aczwink/acts-util-core";
+
+enum AccountType
+{
+    AdministeredMoney,
+    CreditCard,
+    TransactionAccount
+}
+
+interface AccountDTO
+{
+    name: string;
+    type: AccountType;
+}
 
 @APIController("accounts")
 class _api_
@@ -30,7 +44,24 @@ class _api_
     @Get()
     public RequestAccounts()
     {
-        return this.accountService.QueryAccountNames().ToArray();
+        const ctx = this;
+        function MapAccountType(name: string)
+        {
+            switch(ctx.accountService.QueryAccountData(name).type)
+            {
+                case "administered-money":
+                    return AccountType.AdministeredMoney;
+                case "credit-card":
+                    return AccountType.CreditCard;
+                case "transaction-account":
+                    return AccountType.TransactionAccount;
+            }
+        }
+
+        return this.accountService.QueryAccountNames().Map(name => Of<AccountDTO>({
+            name,
+            type: MapAccountType(name)
+        })).ToArray();
     }
 
     @Get("{accountName}/bills/{year}/{month}")
@@ -62,6 +93,16 @@ class _api_
     )
     {
         const transactions = this.creditCardService.FindCreditCardCompensationTransactions(accountName, year);
+        return this.apiMapperService.FetchTransactionDTOs(transactions);
+    }
+
+    @Get("{accountName}/transactions")
+    public RequestAllAccountTransactions(
+        @Path accountName: string,
+    )
+    {
+        const transactions = this.accountService.QueryTransactions()
+            .Filter(x => x.accountName === accountName);
         return this.apiMapperService.FetchTransactionDTOs(transactions);
     }
 }

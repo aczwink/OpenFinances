@@ -16,11 +16,12 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  * */
 import { Injectable, Component, RouterState, ProgressSpinner, JSX_CreateElement, JSX_Fragment, FormField, Select } from "@aczwink/acfrontend";
-import { APIService } from "./services/APIService";
-import { RenderEuroAmount } from "./shared/money";
-import { MonthToShortString } from "./shared/months";
-import { TransactionDTO } from "../dist/api";
-import { TransactionsTableComponent } from "./TransactionsTableComponent";
+import { APIService } from "../services/APIService";
+import { RenderEuroAmount } from "../shared/money";
+import { MonthToShortString } from "../shared/months";
+import { TransactionDTO } from "../../dist/api";
+import { TransactionsTableComponent } from "../TransactionsTableComponent";
+import { DateService } from "../services/DateService";
 
 interface BillingData
 {
@@ -30,13 +31,12 @@ interface BillingData
 }
 
 @Injectable
-export class ViewAccountComponent extends Component
+export class ViewCreditCardAccountComponent extends Component<{ accountName: string; }>
 {
-    constructor(private apiService: APIService, routerState: RouterState)
+    constructor(private apiService: APIService, private dateService: DateService)
     {
         super();
 
-        this.accountName = routerState.routeParams.accountName!;
         this.bills = null;
         this.compensationTransactions = null;
         this.billingPeriodTransactions = null;
@@ -80,7 +80,7 @@ export class ViewAccountComponent extends Component
     //Private methods
     private async LoadBillingPeriod(billingData: BillingData)
     {
-        const response = await this.apiService.accounts._any_.billingPeriod._any_._any_.get(this.accountName, billingData.year, billingData.month);
+        const response = await this.apiService.accounts._any_.billingPeriod._any_._any_.get(this.input.accountName, billingData.year, billingData.month);
         this.billingPeriodTransactions = response.data;
     }
 
@@ -102,33 +102,32 @@ export class ViewAccountComponent extends Component
 
     override async OnInitiated(): Promise<void>
     {
-        const d = new Date();
-        let m = d.getMonth();
-        const year = d.getFullYear();
+        const yearMonths = await this.dateService.RequestLastMonths(12);
+        const current = await this.dateService.RequestCurrentMonth();
+
+        yearMonths.unshift(current);
 
         const bills = [];
-        while(m >= 1)
+        for (const ym of yearMonths)
         {
-            const response = await this.apiService.accounts._any_.bills._any_._any_.get(this.accountName, year, m);
+            const response = await this.apiService.accounts._any_.bills._any_._any_.get(this.input.accountName, ym.year, ym.month);
             bills.push({
                 amount: response.data,
-                month: m,
-                year
+                month: ym.month,
+                year: ym.year
             });
-            
-            m--;
         }
 
         this.bills = bills;
 
-        const response = await this.apiService.accounts._any_.compensations._any_.get(this.accountName, year);
+        const response = await this.apiService.accounts._any_.compensations._any_.get(this.input.accountName, yearMonths[0]!.year);
+        response.data.SortByDescending(x => x.bookingDate);
         this.compensationTransactions = response.data;
 
         this.LoadBillingPeriod(this.bills[0]!);
     }
 
     //State
-    private accountName: string;
     private bills: BillingData[] | null;
     private compensationTransactions: TransactionDTO[] | null;
     private billingPeriodTransactions: TransactionDTO[] | null;

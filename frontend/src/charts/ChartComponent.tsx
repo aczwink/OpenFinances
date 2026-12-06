@@ -31,22 +31,59 @@ export class ChartComponent extends Component<{ config: any; }>
 
     protected Render()
     {
-        setTimeout(this.OnInitChart.bind(this), 200);
         return <canvas id={this.id}>
         </canvas>;
     }
 
-    //Event handlers
-    private OnInitChart()
+    //Private methods
+    private DestroyChart()
     {
-        new Chart(
-            document.getElementById(this.id),
-            this.input.config
-        );
+        if(this.chart)
+        {
+            this.chart.destroy();
+            this.chart = undefined;
+        }
+    }
+
+    private TryInitChart()
+    {
+        this.DestroyChart();
+
+        const element = document.getElementById(this.id);
+        if(element === null)
+            setTimeout(this.TryInitChart.bind(this), 200);
+        else
+        {
+            this.chart = new Chart(
+                element,
+                this.input.config
+            );
+        }
+    }
+
+    //Event handlers
+    override OnInitiated(): void
+    {
+        this.TryInitChart();
+    }
+
+    override OnInputChanged(): void
+    {
+        if(this.chart === undefined)
+            return;
+
+        this.DestroyChart();
+        this.TryInitChart();
+    }
+
+    override OnUnmounted(): void
+    {
+        this.DestroyChart();
     }
 
     //State
     private id: string;
+    private chart: any;
 }
 
 const defaultColors = [

@@ -16,53 +16,37 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  * */
 
-import { Injectable, Component, JSX_CreateElement, JSX_Fragment, ProgressSpinner, Select, FormField, BootstrapIcon } from "@aczwink/acfrontend";
+import { Injectable, Component, JSX_CreateElement, JSX_Fragment, ProgressSpinner, Select, FormField } from "@aczwink/acfrontend";
 import { APIService } from "./services/APIService";
-import { TransactionDTO, TransactionStatistics, TransactionType } from "../dist/api";
-import { RenderEuroAmount } from "./shared/money";
+import { TransactionDTO, TransactionStatistics } from "../dist/api";
 import { VerticalBarChartComponent } from "./charts/VerticalBarChartComponent";
 import { DoughnutChartComponent } from "./charts/DoughnutChartComponent";
-import { MonthToShortString } from "./shared/months";
 import { TransactionsTableComponent } from "./TransactionsTableComponent";
+import { YearMonthSelectorComponent } from "./shared/YearMonthSelectorComponent";
+import { DateService, YearMonth } from "./services/DateService";
 
 @Injectable
 export class ViewTransactionsComponent extends Component
 {
-    constructor(private apiService: APIService)
+    constructor(private apiService: APIService, private dateService: DateService)
     {
         super();
 
         this.accounts = null;
-        this.years = null;
         this.selectedAccountIndex = -1;
-        this.selectedYear = 0;
-        this.selectedMonth = 0;
-        this.months = [];
+        this.selectedDateRange = { month: 0, year: 0 };
         this.transactions = [];
         this.stats = null;
     }
 
     protected Render()
     {
-        if((this.years === null) || (this.accounts === null))
+        if(this.accounts === null)
             return <ProgressSpinner />;
 
         return <>
             <div className="row">
-                <div className="col">
-                    <FormField title="Year">
-                        <Select onChanged={this.OnYearSelectionChanged.bind(this)}>
-                            {this.years.map(x => <option selected={this.selectedYear === x} value={x}>{x.toString()}</option>)}
-                        </Select>
-                    </FormField>
-                </div>
-                <div className="col">
-                    <FormField title="Month">
-                        <Select onChanged={this.OnMonthSelectionChanged.bind(this)}>
-                            {this.months.map(x => <option selected={this.selectedMonth === x} value={x}>{MonthToShortString(x)}</option>)}
-                        </Select>
-                    </FormField>
-                </div>
+                <YearMonthSelectorComponent value={this.selectedDateRange} onSelectionChanged={this.OnSelectedDateRangeChanged.bind(this)} />
                 <div className="col">
                     <FormField title="Account">
                         <Select onChanged={this.OnAccountSelectionChanged.bind(this)}>
@@ -92,10 +76,10 @@ export class ViewTransactionsComponent extends Component
 
         const query = (this.selectedAccountIndex === -1) ? {} : { accountName: this.accounts![this.selectedAccountIndex]! };
 
-        const response = await this.apiService.years._any_.month._any_.transactions.get(this.selectedYear, this.selectedMonth, query);
+        const response = await this.apiService.years._any_.month._any_.transactions.get(this.selectedDateRange.year, this.selectedDateRange.month, query);
         const loaded = response.data;
         
-        const response2 = await this.apiService.years._any_.month._any_.stats.get(this.selectedYear, this.selectedMonth, query);
+        const response2 = await this.apiService.years._any_.month._any_.stats.get(this.selectedDateRange.year, this.selectedDateRange.month, query);
         this.stats = response2.data;
         
         loaded.SortByDescending(x => x.bookingDate);
@@ -128,19 +112,6 @@ export class ViewTransactionsComponent extends Component
         return <DoughnutChartComponent labels={labels} values={values} />;
     }
 
-    private async SelectYear(year: number)
-    {
-        const response = await this.apiService.years._any_.months.get(year);
-        response.data.SortBy(x => x);
-        this.months = response.data;
-
-        if(!this.months.Contains(this.selectedMonth))
-            this.selectedMonth = this.months.Last();
-
-        this.selectedYear = year;
-        this.LoadData();
-    }
-
     //Event handlers
     private OnAccountSelectionChanged(selection: string[])
     {
@@ -151,36 +122,24 @@ export class ViewTransactionsComponent extends Component
 
     override async OnInitiated(): Promise<void>
     {
-        const response = await this.apiService.data.years.get();
+        this.selectedDateRange = await this.dateService.RequestNewestYearMonth();
 
-        response.data.SortBy(x => x)
-        this.years = response.data;
-
-        this.SelectYear(response.data.Last());
-
-        const response2 = await this.apiService.accounts.get();
-        this.accounts = response2.data;
-    }
-
-    private OnMonthSelectionChanged(selection: string[])
-    {
-        this.selectedMonth = parseInt(selection[0]!);
+        const response = await this.apiService.accounts.get();
+        this.accounts = response.data.map(x => x.name);
 
         this.LoadData();
     }
 
-    private OnYearSelectionChanged(selection: string[])
+    private OnSelectedDateRangeChanged(newValue: YearMonth)
     {
-        this.SelectYear(parseInt(selection[0]!));
+        this.selectedDateRange = newValue;
+        this.LoadData();
     }
 
     //State
     private accounts: string[] | null;
     private selectedAccountIndex: number;
-    private selectedYear: number;
-    private selectedMonth: number;
-    private months: number[];
-    private years: number[] | null;
+    private selectedDateRange: YearMonth;
     private transactions: TransactionDTO[] | null;
     private stats: TransactionStatistics | null;
 }

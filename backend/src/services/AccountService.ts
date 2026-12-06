@@ -27,9 +27,15 @@ import { Dictionary, ObjectExtensions, Of } from "@aczwink/acts-util-core";
 import { Money } from "@dintero/money";
 import { CalendarDate } from "../model/CalendarDate";
 
+export interface AccountBalance
+{
+    accountName: string;
+    balance: Money;
+}
+
 interface AccountData
 {
-    type: "credit-card" | "transaction-account";
+    type: "administered-money" | "credit-card" | "transaction-account";
     compensation?: {
         billingPeriodDay: number;
         field: "booking-reference";
@@ -119,7 +125,7 @@ export class AccountService
 
     public QueryAccountBalances(date: CalendarDate)
     {
-        const result = [];
+        const result: AccountBalance[] = [];
 
         for (const accountName in this.accounts)
         {
@@ -390,9 +396,11 @@ export class AccountService
     private ParseRow(row: any[], mappingData: MappingData): Transaction
     {
         const bookingDate = this.ParseField(row, mappingData, "booking-date");
+        const amount = this.ParseField(row, mappingData, "amount") as Money;
+        const tax = this.ParseFieldWithDefault(row, mappingData, "tax", Money.of(0, "EUR")) as Money;
         return {
             id: this.ParseFieldWithDefault(row, mappingData, "transaction-id", ""),
-            amount: this.ParseField(row, mappingData, "amount"),
+            amount: amount.add(tax),
             bookingDate,
             bookingReference: this.ParseField(row, mappingData, "booking-reference"),
             partnerIBAN: this.ParseFieldWithDefault(row, mappingData, "partner-IBAN", null),

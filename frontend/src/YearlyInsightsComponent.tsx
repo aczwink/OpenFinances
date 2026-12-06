@@ -23,6 +23,7 @@ import { VerticalBarChartComponent } from "./charts/VerticalBarChartComponent";
 import { DoughnutChartComponent } from "./charts/DoughnutChartComponent";
 import { LineChartComponent } from "./charts/LineChartComponent";
 import { RenderEuroAmount } from "./shared/money";
+import { DateService } from "./services/DateService";
 
 interface MonthlyData extends TransactionStatistics
 {
@@ -32,7 +33,7 @@ interface MonthlyData extends TransactionStatistics
 @Injectable
 export class YearlyInsightsComponent extends Component
 {
-    constructor(private apiService: APIService)
+    constructor(private apiService: APIService, private dateService: DateService)
     {
         super();
 
@@ -100,7 +101,10 @@ export class YearlyInsightsComponent extends Component
         }
         this.monthlyData = monthly;
 
-        const response4 = await this.apiService.balance.get();
+        const date = await this.dateService.RequestLastDayOfYear(this.selectedYear);
+        const response4 = await this.apiService.balance.get({
+            untilDate: this.dateService.DateToAPIFormat(date)
+        });
         const monthlyBalances = response4.data;
         this.monthlyBalances = monthlyBalances.filter(x => x.date.startsWith(this.selectedYear + "-"));
     }
